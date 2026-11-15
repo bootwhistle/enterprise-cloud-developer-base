@@ -1,0 +1,43 @@
+{
+  "Version": "2012-10-17",
+  "Id": "coupons_topic_policy",
+  "Statement": [
+    {
+      "Sid": "AllowOwnerAccount",
+      "Effect": "Allow",
+      "Principal": {
+        "AWS": "*"
+      },
+      "Action": [
+        "SNS:GetTopicAttributes",
+        "SNS:SetTopicAttributes",
+        "SNS:AddPermission",
+        "SNS:RemovePermission",
+        "SNS:DeleteTopic",
+        "SNS:Subscribe",
+        "SNS:ListSubscriptionsByTopic",
+        "SNS:Publish"
+      ],
+      "Resource": "__TOPIC_ARN__",
+      "Condition": {
+        "StringEquals": {
+          "AWS:SourceOwner": "__ACCOUNT_ID__"
+        }
+      }
+    },
+    {
+      "Sid": "DenyNonEmailSubscriptions",
+      "Effect": "Deny",
+      "Principal": {
+        "AWS": "*"
+      },
+      "Action": "SNS:Subscribe",
+      "Resource": "__TOPIC_ARN__",
+      "Condition": {
+        "StringNotEquals": {
+          "SNS:Protocol": "email"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+    "messages": [
+        {
+            "Id": "bsbnwptrcxrjkobd-kvsyjuwu-ppse-syqq-bxwu-awccdfujrxqb-xoamxl",
+            "Region": "us-east-1",
+            "Destination": {
+                "ToAddresses": [
+                    "customer@example.com"
+                ]
+            },
+            "Source": "admin@localstack.com",
+            "Subject": "SNS-Subscriber-Endpoint",
+            "Body": {
+                "text_part": "Dear customer,\n\nWe are glad to inform you that a new coupon is available in our system:\nCoupon code: SAVE20\nTitle: Save 20% on Fairmont hotels\nDescription: Save 20% on Fairmont hotels when you book your stay through December 2022\n\nEnjoy,\nIdeal Trip Team",
+                "html_part": null
+            },
+            "Timestamp": "2026-11-15T20:02:30"
+        }
+    ]
+}

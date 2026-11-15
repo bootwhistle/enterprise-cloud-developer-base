@@ -1,0 +1,20 @@
+{
+    "StreamDescriptionSummary": {
+        "StreamName": "coupons",
+        "StreamARN": "arn:aws:kinesis:us-east-1:000000000000:stream/coupons",
+        "StreamStatus": "ACTIVE",
+        "StreamModeDetails": {
+            "StreamMode": "PROVISIONED"
+        },
+        "RetentionPeriodHours": 24,
+        "StreamCreationTimestamp": "2026-11-15T14:02:03.366000-06:00",
+        "EnhancedMonitoring": [
+            {
+                "ShardLevelMetrics": []
+            }
+        ],
+        "EncryptionType": "NONE",
+        "OpenShardCount": 5,
+        "ConsumerCount": 0
+    }
+}

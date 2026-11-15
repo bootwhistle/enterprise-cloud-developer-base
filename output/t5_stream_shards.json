@@ -1,0 +1,54 @@
+{
+    "Shards": [
+        {
+            "ShardId": "shardId-000000000000",
+            "HashKeyRange": {
+                "StartingHashKey": "0",
+                "EndingHashKey": "68056473384187692692674921486353642290"
+            },
+            "SequenceNumberRange": {
+                "StartingSequenceNumber": "49680253686029163816279032929499583770835494489657704450"
+            }
+        },
+        {
+            "ShardId": "shardId-000000000001",
+            "HashKeyRange": {
+                "StartingHashKey": "68056473384187692692674921486353642291",
+                "EndingHashKey": "136112946768375385385349842972707284581"
+            },
+            "SequenceNumberRange": {
+                "StartingSequenceNumber": "49680253686051464561477563552641119489108142851163684882"
+            }
+        },
+        {
+            "ShardId": "shardId-000000000002",
+            "HashKeyRange": {
+                "StartingHashKey": "136112946768375385385349842972707284582",
+                "EndingHashKey": "204169420152563078078024764459060926872"
+            },
+            "SequenceNumberRange": {
+                "StartingSequenceNumber": "49680253686073765306676094175782655207380791212669665314"
+            }
+        },
+        {
+            "ShardId": "shardId-000000000003",
+            "HashKeyRange": {
+                "StartingHashKey": "204169420152563078078024764459060926873",
+                "EndingHashKey": "272225893536750770770699685945414569163"
+            },
+            "SequenceNumberRange": {
+                "StartingSequenceNumber": "49680253686096066051874624798924190925653439574175645746"
+            }
+        },
+        {
+            "ShardId": "shardId-000000000004",
+            "HashKeyRange": {
+                "StartingHashKey": "272225893536750770770699685945414569164",
+                "EndingHashKey": "340282366920938463463374607431768211455"
+            },
+            "SequenceNumberRange": {
+                "StartingSequenceNumber": "49680253686118366797073155422065726643926087935681626178"
+            }
+        }
+    ]
+}

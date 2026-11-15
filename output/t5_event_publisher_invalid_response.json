@@ -1,0 +1,2 @@
+{"message":"Missing required fields: event_id, event_type, provider_id, campaign_id"}
+{"statusCode": 400}

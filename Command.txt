@@ -498,3 +498,203 @@ SUBMISSION
 git add -A
 git commit -m "Project 4: File management (private S3 bucket, MFA delete policy, pre-signed upload URL)"
 git push origin main
+
+
+
+####################################################################
+TECH2451 - Assessment Part 5: Asynchronous Communication
+(Kinesis stream + SNS topic)
+Srian Fernando
+All commands run from the project root in Git Bash, against LocalStack.
+####################################################################
+
+====================================================================
+0. ENVIRONMENT SETUP  (LocalStack has no persistence - start fresh)
+====================================================================
+
+rm -f ./*.zip
+
+docker restart tech2451_localstack
+curl -s localhost:4566/_localstack/health
+
+# Bootstrap (creates every lambda, including the coupons_event_publisher and
+# coupons_notification_sender stubs, and their POST endpoints)
+sed 's|--role "coupons_production_role"|--role "arn:aws:iam::000000000000:role/coupons_production_role"|' scripts/t0_bootstrap_environment.sh > t0_bootstrap_local.sh
+bash t0_bootstrap_local.sh
+
+# LocalStack 2.3.2 only: recreate /coupons/{id} last so the literal
+# /coupons/* paths are matched first (see Part 3).
+bash scripts/localstack_fix_route_order.sh
+
+API_ID=$(awslocal apigateway get-rest-apis --query "items[?name==\`coupons\`].id" --output text)
+API_URL="http://${API_ID}.execute-api.localhost.localstack.cloud:4566/local"
+
+# coupons_production_policy.json (the lambdas' role) already allows
+# kinesis:* on stream/coupons and sns:* on the coupons topic.
+
+====================================================================
+1. KINESIS STREAM "coupons" WITH 5 SHARDS  (scripts/t5_create_coupons_stream.sh)
+====================================================================
+
+bash scripts/t5_create_coupons_stream.sh
+
+# Commands inside the script:
+awslocal kinesis create-stream --stream-name "coupons" --shard-count 5
+awslocal kinesis wait stream-exists --stream-name "coupons"
+awslocal kinesis describe-stream-summary --stream-name "coupons"          # OpenShardCount: 5
+awslocal kinesis list-shards --stream-name "coupons" --query "Shards[].ShardId"
+
+====================================================================
+2. SNS TOPIC "coupons"  (scripts/t5_create_coupons_topic.sh)
+====================================================================
+
+bash scripts/t5_create_coupons_topic.sh
+
+# Commands inside the script:
+TOPIC_ARN=$(awslocal sns create-topic --name "coupons" --query TopicArn --output text)
+awslocal sns get-topic-attributes --topic-arn "${TOPIC_ARN}"
+
+====================================================================
+3. TOPIC POLICY: ONLY THE EMAIL PROTOCOL CAN SUBSCRIBE
+   (scripts/t5_add_policy_to_coupons_topic.sh)
+   policy file: scripts/coupons_topic_policy.json
+   - AllowOwnerAccount: the account keeps the normal topic actions
+   - DenyNonEmailSubscriptions: Deny SNS:Subscribe for everyone when
+     SNS:Protocol is not "email" (so no sms, http/https, sqs, lambda...)
+   The file has __TOPIC_ARN__ / __ACCOUNT_ID__ placeholders that the
+   script fills in, so it works on LocalStack and on AWS.
+====================================================================
+
+bash scripts/t5_add_policy_to_coupons_topic.sh
+
+# Commands inside the script:
+TOPIC_ARN=$(awslocal sns list-topics --query "Topics[?ends_with(TopicArn, \`:coupons\`)].TopicArn" --output text)
+ACCOUNT_ID=$(echo "${TOPIC_ARN}" | cut -d: -f5)
+POLICY=$(sed -e "s|__TOPIC_ARN__|${TOPIC_ARN}|g" -e "s|__ACCOUNT_ID__|${ACCOUNT_ID}|g" scripts/coupons_topic_policy.json)
+awslocal sns set-topic-attributes --topic-arn "${TOPIC_ARN}" --attribute-name Policy --attribute-value "${POLICY}"
+awslocal sns get-topic-attributes --topic-arn "${TOPIC_ARN}" --query Attributes.Policy --output text
+
+# An e-mail subscriber (allowed by the policy) to receive the notifications
+awslocal sns subscribe --topic-arn "${TOPIC_ARN}" --protocol email --notification-endpoint customer@example.com
+
+# Note: LocalStack (community) stores topic policies but does not evaluate
+# them, so a non-email subscription is not actually blocked here. On AWS
+# the Deny statement returns AuthorizationError for any other protocol.
+
+====================================================================
+4. LAMBDA: coupons_event_publisher
+   (scripts/t5_update_coupons_event_publisher_lambda.sh)
+   POST /coupons/event_publisher   body = samples/t5_sample_stream_input_event.json
+   - required: event_id, event_type, provider_id, campaign_id, coupon_id
+   - kinesis.putRecord to stream "coupons"
+       PartitionKey = "<provider_id>#<campaign_id>" (events of one campaign
+       stay on one shard, in order)
+       Data = samples/t5_sample_stream_message.json shape
+   200 {"status":"success","stream","partitionKey","shardId","sequenceNumber"}
+   400 missing body / bad JSON / missing fields     500 Kinesis error
+   Env: COUPONS_STREAM=coupons
+====================================================================
+
+npm install --prefix ./lambda/coupons_event_publisher
+npm test --prefix ./lambda/coupons_event_publisher          # 10 tests
+
+bash scripts/t5_update_coupons_event_publisher_lambda.sh
+
+# Commands inside the script (aws-sdk v2 comes with nodejs14.x, so only index.js is zipped):
+cd lambda/coupons_event_publisher && zip -r ../../coupons_event_publisher.zip index.js && cd ../..
+awslocal lambda update-function-code --function-name "coupons_event_publisher" --zip-file fileb://coupons_event_publisher.zip
+awslocal lambda wait function-updated-v2 --function-name "coupons_event_publisher"
+awslocal lambda update-function-configuration --function-name "coupons_event_publisher" --environment "Variables={COUPONS_STREAM=coupons}"
+awslocal lambda wait function-updated-v2 --function-name "coupons_event_publisher"
+
+====================================================================
+5. LAMBDA: coupons_notification_sender
+   (scripts/t5_update_coupons_notification_sender_lambda.sh)
+   POST /coupons/notification_sender   body = samples/t5_sample_notification_input_event.json
+   - required: coupon_id; optional "message" replaces the default text
+   - sns.publish to the coupons topic
+       Subject = "A new coupon is available"
+       Message = samples/t5_sample_notification_message.txt filled in
+       MessageAttributes coupon_id
+   200 {"status":"success","message":"A new coupon is available","couponId","topicArn","messageId"}
+   400 missing body / bad JSON / no coupon_id       500 SNS error
+   Env: COUPONS_TOPIC_ARN (looked up by the script)
+====================================================================
+
+npm install --prefix ./lambda/coupons_notification_sender
+npm test --prefix ./lambda/coupons_notification_sender      # 9 tests
+
+bash scripts/t5_update_coupons_notification_sender_lambda.sh
+
+# Commands inside the script:
+TOPIC_ARN=$(awslocal sns list-topics --query "Topics[?ends_with(TopicArn, \`:coupons\`)].TopicArn" --output text)
+cd lambda/coupons_notification_sender && zip -r ../../coupons_notification_sender.zip index.js && cd ../..
+awslocal lambda update-function-code --function-name "coupons_notification_sender" --zip-file fileb://coupons_notification_sender.zip
+awslocal lambda wait function-updated-v2 --function-name "coupons_notification_sender"
+awslocal lambda update-function-configuration --function-name "coupons_notification_sender" --environment "Variables={COUPONS_TOPIC_ARN=${TOPIC_ARN}}"
+awslocal lambda wait function-updated-v2 --function-name "coupons_notification_sender"
+
+====================================================================
+6. RUN IT THROUGH API GATEWAY
+====================================================================
+
+# 1) publish a coupon event to the stream
+curl -s -X POST "${API_URL}/coupons/event_publisher" -H "Content-Type: application/json" --data-binary @samples/t5_sample_stream_input_event.json     # 200
+
+# 2) read it back from the stream (every shard, from the start, Data decoded)
+bash scripts/t5_read_coupons_stream.sh
+
+# 3) send the notification
+curl -s -X POST "${API_URL}/coupons/notification_sender" -H "Content-Type: application/json" --data-binary @samples/t5_sample_notification_input_event.json     # 200
+
+# 4) the e-mail the subscriber received (LocalStack keeps sent e-mails at /_aws/ses;
+#    LocalStack always uses "SNS-Subscriber-Endpoint" as the e-mail subject,
+#    on AWS the subject is "A new coupon is available")
+curl -s localhost:4566/_aws/ses | python -m json.tool
+
+# Invalid requests
+curl -s -X POST "${API_URL}/coupons/event_publisher" -H "Content-Type: application/json" -d '{"coupon_id":"319326de971100158f6fa0daeec978fba1f17e4b"}'     # 400
+curl -s -X POST "${API_URL}/coupons/notification_sender" -H "Content-Type: application/json" -d '{"message":"A new coupon is available"}'     # 400
+
+# Newman (publish, 400, notify, 400, e-mail received)
+npx newman run newman_tests/coupons_t5_newman.json --env-var api_id=${API_ID} --reporters cli,json --reporter-json-export output/t5_newman_results.json
+
+====================================================================
+OUTPUT FILES (output/)
+====================================================================
+
+TOPIC_ARN=$(awslocal sns list-topics --query "Topics[?ends_with(TopicArn, \`:coupons\`)].TopicArn" --output text)
+awslocal kinesis describe-stream-summary --stream-name coupons > output/t5_stream_summary.json
+awslocal kinesis list-shards --stream-name coupons > output/t5_stream_shards.json
+awslocal sns get-topic-attributes --topic-arn "${TOPIC_ARN}" --query Attributes.Policy --output text | python -m json.tool > output/t5_topic_policy.json
+awslocal sns subscribe --topic-arn "${TOPIC_ARN}" --protocol email --notification-endpoint customer@example.com > output/t5_email_subscription.json
+curl -s -X POST "${API_URL}/coupons/event_publisher" -H "Content-Type: application/json" --data-binary @samples/t5_sample_stream_input_event.json > output/t5_event_publisher_response.json
+curl -s -X POST "${API_URL}/coupons/event_publisher" -H "Content-Type: application/json" -d '{"coupon_id":"319326de971100158f6fa0daeec978fba1f17e4b"}' -w '\n{"statusCode": %{http_code}}\n' > output/t5_event_publisher_invalid_response.json
+bash scripts/t5_read_coupons_stream.sh > output/t5_stream_records.json
+curl -s -X POST "${API_URL}/coupons/notification_sender" -H "Content-Type: application/json" --data-binary @samples/t5_sample_notification_input_event.json > output/t5_notification_sender_response.json
+curl -s -X POST "${API_URL}/coupons/notification_sender" -H "Content-Type: application/json" -d '{"message":"A new coupon is available"}' -w '\n{"statusCode": %{http_code}}\n' > output/t5_notification_sender_invalid_response.json
+curl -s localhost:4566/_aws/ses | python -m json.tool > output/t5_sent_emails.json
+cd lambda/coupons_event_publisher && npx jest --json --outputFile=../../output/t5_event_publisher_unit_test_results.json && cd ../..
+cd lambda/coupons_notification_sender && npx jest --json --outputFile=../../output/t5_notification_sender_unit_test_results.json && cd ../..
+
+  output/t5_stream_summary.json                         - stream coupons, ACTIVE, OpenShardCount 5
+  output/t5_stream_shards.json                          - the 5 shards and their hash key ranges
+  output/t5_topic_policy.json                           - topic policy (deny non-email subscriptions)
+  output/t5_email_subscription.json                     - e-mail subscriber
+  output/t5_event_publisher_response.json               - POST /coupons/event_publisher (200, shard + sequence number)
+  output/t5_event_publisher_invalid_response.json       - missing fields (400)
+  output/t5_stream_records.json                         - the record read back from the stream
+  output/t5_notification_sender_response.json           - POST /coupons/notification_sender (200)
+  output/t5_notification_sender_invalid_response.json   - no coupon_id (400)
+  output/t5_sent_emails.json                            - the e-mail LocalStack delivered to the subscriber
+  output/t5_newman_results.json                         - Newman run (10/10 assertions)
+  output/t5_event_publisher_unit_test_results.json      - jest results (10/10)
+  output/t5_notification_sender_unit_test_results.json  - jest results (9/9)
+
+====================================================================
+SUBMISSION
+====================================================================
+
+git add -A
+git commit -m "Project 5: Async communication (Kinesis stream, SNS topic with email-only policy, event publisher and notification sender)"
+git push origin main
