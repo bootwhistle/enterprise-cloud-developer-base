@@ -1,0 +1,1720 @@
+{
+  "collection": {
+    "item": [
+      {
+        "id": "2fdd2a1f-cc29-4585-888f-3ecbd737e4b4",
+        "name": "POST /coupons/import_presigned_url",
+        "request": {
+          "url": {
+            "path": [
+              "coupons",
+              "import_presigned_url"
+            ],
+            "host": [
+              "{{base_url}}"
+            ],
+            "query": [],
+            "variable": []
+          },
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "method": "POST"
+        },
+        "response": [],
+        "event": [
+          {
+            "listen": "test",
+            "script": {
+              "id": "d8ca31c8-672c-4780-9610-86f45789c1b3",
+              "type": "text/javascript",
+              "exec": [
+                "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+                "const body = pm.response.json();",
+                "pm.test('Returns a pre-signed PUT url for coupon.json in the coupons bucket', () => {",
+                "    pm.expect(body.method).to.eql('PUT');",
+                "    pm.expect(body.bucket).to.eql('coupons');",
+                "    pm.expect(body.key).to.eql('coupon.json');",
+                "    pm.expect(body.uploadUrl).to.include('/coupons/coupon.json');",
+                "    pm.expect(body.uploadUrl).to.include('X-Amz-Signature=');",
+                "    pm.expect(body.expiresIn).to.eql(300);",
+                "});",
+                "pm.collectionVariables.set('upload_url', body.uploadUrl);"
+              ],
+              "_lastExecutionId": "d5c7bba5-5a61-4c01-8ceb-2a647d08728e"
+            }
+          }
+        ]
+      },
+      {
+        "id": "4a594676-a974-436f-8fd2-d8b22b23e8ff",
+        "name": "PUT coupon.json to the pre-signed url",
+        "request": {
+          "url": {
+            "host": [
+              "{{upload_url}}"
+            ],
+            "query": [],
+            "variable": []
+          },
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "method": "PUT",
+          "body": {
+            "mode": "raw",
+            "raw": "{\n  \"coupon_id\": \"319326de971100158f6fa0daeec978fba1f17e4b\",\n  \"title\": \"Save 20% on Fairmont hotels\",\n  \"description\": \"Save 20% on Fairmont hotels when you book your stay through December 2022\",\n  \"coupon_code\": \"SAVE20\",\n  \"campaign_id\": \"CHRISTMAS2022\",\n  \"provider_id\": \"FAIRMONT\",\n  \"provider_name\": \"Fairmont Hotels and Resorts\",\n  \"start_date\": \"1669852800\",\n  \"end_date\": \"1672444800\"\n}\n"
+          }
+        },
+        "response": [],
+        "event": [
+          {
+            "listen": "test",
+            "script": {
+              "id": "e8b629c3-a84b-4218-adf2-af6b06a637e2",
+              "type": "text/javascript",
+              "exec": [
+                "pm.test('Upload accepted by S3 (200)', () => pm.response.to.have.status(200));",
+                "pm.test('S3 returns an ETag for the stored object', () => pm.expect(pm.response.headers.get('ETag')).to.be.a('string'));"
+              ],
+              "_lastExecutionId": "47902f4b-e2d9-4649-b06c-e249f7cbe42d"
+            }
+          }
+        ]
+      },
+      {
+        "id": "199bd48d-6f76-4960-8be0-2659ac2a3b9a",
+        "name": "POST /coupons/import_presigned_url with an unsafe filename",
+        "request": {
+          "url": {
+            "path": [
+              "coupons",
+              "import_presigned_url"
+            ],
+            "host": [
+              "{{base_url}}"
+            ],
+            "query": [],
+            "variable": []
+          },
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "method": "POST",
+          "body": {
+            "mode": "raw",
+            "raw": "{\"filename\": \"../secret.json\"}"
+          }
+        },
+        "response": [],
+        "event": [
+          {
+            "listen": "test",
+            "script": {
+              "id": "cf10b1d1-e386-4751-a259-11e33ef1f707",
+              "type": "text/javascript",
+              "exec": [
+                "pm.test('Status code is 400', () => pm.response.to.have.status(400));",
+                "pm.test('Explains the filename rule', () => pm.expect(pm.response.json().message).to.include('filename'));"
+              ],
+              "_lastExecutionId": "576bbe53-ebaa-4827-b7f8-e5ad7b635ffb"
+            }
+          }
+        ]
+      }
+    ],
+    "event": [],
+    "variable": [
+      {
+        "type": "any",
+        "value": "",
+        "key": "api_id"
+      },
+      {
+        "type": "any",
+        "value": "local",
+        "key": "stage"
+      },
+      {
+        "type": "any",
+        "value": "http://{{api_id}}.execute-api.localhost.localstack.cloud:4566/{{stage}}",
+        "key": "base_url"
+      },
+      {
+        "type": "any",
+        "value": "",
+        "key": "upload_url"
+      }
+    ],
+    "info": {
+      "_postman_id": "1ec794ed-a1a4-46af-8da0-ce65ff7f6b95",
+      "name": "coupons - Part 4 file management",
+      "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    }
+  },
+  "environment": {
+    "id": "9af68e33-b6b9-4e1c-8071-d8ffa0438e22",
+    "values": [
+      {
+        "type": "any",
+        "value": "fofqnd5r76",
+        "key": "api_id"
+      }
+    ]
+  },
+  "globals": {
+    "id": "a16256f2-9a3c-4669-b938-007b007e7728",
+    "values": []
+  },
+  "run": {
+    "stats": {
+      "iterations": {
+        "total": 1,
+        "pending": 0,
+        "failed": 0
+      },
+      "items": {
+        "total": 3,
+        "pending": 0,
+        "failed": 0
+      },
+      "scripts": {
+        "total": 3,
+        "pending": 0,
+        "failed": 0
+      },
+      "prerequests": {
+        "total": 3,
+        "pending": 0,
+        "failed": 0
+      },
+      "requests": {
+        "total": 3,
+        "pending": 0,
+        "failed": 0
+      },
+      "tests": {
+        "total": 3,
+        "pending": 0,
+        "failed": 0
+      },
+      "assertions": {
+        "total": 6,
+        "pending": 0,
+        "failed": 0
+      },
+      "testScripts": {
+        "total": 3,
+        "pending": 0,
+        "failed": 0
+      },
+      "prerequestScripts": {
+        "total": 0,
+        "pending": 0,
+        "failed": 0
+      }
+    },
+    "timings": {
+      "responseAverage": 50.333333333333336,
+      "responseMin": 9,
+      "responseMax": 118,
+      "responseSd": 48.23783669370849,
+      "dnsAverage": 0,
+      "dnsMin": 0,
+      "dnsMax": 0,
+      "dnsSd": 0,
+      "firstByteAverage": 0,
+      "firstByteMin": 0,
+      "firstByteMax": 0,
+      "firstByteSd": 0,
+      "started": 1794763151561,
+      "completed": 1794763151964
+    },
+    "executions": [
+      {
+        "cursor": {
+          "position": 0,
+          "iteration": 0,
+          "length": 3,
+          "cycles": 1,
+          "empty": false,
+          "eof": false,
+          "bof": true,
+          "cr": false,
+          "ref": "2646fc9e-f1ae-4fde-a8e1-c3746afa2f05",
+          "httpRequestId": "64d53ecd-208a-423c-9fdd-694d1307cdb6"
+        },
+        "item": {
+          "id": "2fdd2a1f-cc29-4585-888f-3ecbd737e4b4",
+          "name": "POST /coupons/import_presigned_url",
+          "request": {
+            "url": {
+              "path": [
+                "coupons",
+                "import_presigned_url"
+              ],
+              "host": [
+                "{{base_url}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "d8ca31c8-672c-4780-9610-86f45789c1b3",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Returns a pre-signed PUT url for coupon.json in the coupons bucket', () => {",
+                  "    pm.expect(body.method).to.eql('PUT');",
+                  "    pm.expect(body.bucket).to.eql('coupons');",
+                  "    pm.expect(body.key).to.eql('coupon.json');",
+                  "    pm.expect(body.uploadUrl).to.include('/coupons/coupon.json');",
+                  "    pm.expect(body.uploadUrl).to.include('X-Amz-Signature=');",
+                  "    pm.expect(body.expiresIn).to.eql(300);",
+                  "});",
+                  "pm.collectionVariables.set('upload_url', body.uploadUrl);"
+                ],
+                "_lastExecutionId": "d5c7bba5-5a61-4c01-8ceb-2a647d08728e"
+              }
+            }
+          ]
+        },
+        "request": {
+          "url": {
+            "protocol": "http",
+            "port": "4566",
+            "path": [
+              "local",
+              "coupons",
+              "import_presigned_url"
+            ],
+            "host": [
+              "fofqnd5r76",
+              "execute-api",
+              "localhost",
+              "localstack",
+              "cloud"
+            ],
+            "query": [],
+            "variable": []
+          },
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "User-Agent",
+              "value": "PostmanRuntime/7.39.1",
+              "system": true
+            },
+            {
+              "key": "Accept",
+              "value": "*/*",
+              "system": true
+            },
+            {
+              "key": "Cache-Control",
+              "value": "no-cache",
+              "system": true
+            },
+            {
+              "key": "Postman-Token",
+              "value": "62214d14-cd25-4f3e-b3a6-d6f823ff7a3d",
+              "system": true
+            },
+            {
+              "key": "Host",
+              "value": "fofqnd5r76.execute-api.localhost.localstack.cloud:4566",
+              "system": true
+            },
+            {
+              "key": "Accept-Encoding",
+              "value": "gzip, deflate, br",
+              "system": true
+            },
+            {
+              "key": "Connection",
+              "value": "keep-alive",
+              "system": true
+            },
+            {
+              "key": "Content-Length",
+              "value": "0",
+              "system": true
+            }
+          ],
+          "method": "POST"
+        },
+        "response": {
+          "id": "dcd6920f-d9de-486b-924a-e4ed9077986e",
+          "status": "OK",
+          "code": 200,
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Content-Length",
+              "value": "868"
+            },
+            {
+              "key": "date",
+              "value": "Sun, 15 Nov 2026 17:19:11 GMT"
+            },
+            {
+              "key": "server",
+              "value": "hypercorn-h11"
+            }
+          ],
+          "stream": {
+            "type": "Buffer",
+            "data": [
+              123,
+              34,
+              117,
+              112,
+              108,
+              111,
+              97,
+              100,
+              85,
+              114,
+              108,
+              34,
+              58,
+              34,
+              104,
+              116,
+              116,
+              112,
+              58,
+              47,
+              47,
+              108,
+              111,
+              99,
+              97,
+              108,
+              104,
+              111,
+              115,
+              116,
+              58,
+              52,
+              53,
+              54,
+              54,
+              47,
+              99,
+              111,
+              117,
+              112,
+              111,
+              110,
+              115,
+              47,
+              99,
+              111,
+              117,
+              112,
+              111,
+              110,
+              46,
+              106,
+              115,
+              111,
+              110,
+              63,
+              67,
+              111,
+              110,
+              116,
+              101,
+              110,
+              116,
+              45,
+              84,
+              121,
+              112,
+              101,
+              61,
+              97,
+              112,
+              112,
+              108,
+              105,
+              99,
+              97,
+              116,
+              105,
+              111,
+              110,
+              37,
+              50,
+              70,
+              106,
+              115,
+              111,
+              110,
+              38,
+              88,
+              45,
+              65,
+              109,
+              122,
+              45,
+              65,
+              108,
+              103,
+              111,
+              114,
+              105,
+              116,
+              104,
+              109,
+              61,
+              65,
+              87,
+              83,
+              52,
+              45,
+              72,
+              77,
+              65,
+              67,
+              45,
+              83,
+              72,
+              65,
+              50,
+              53,
+              54,
+              38,
+              88,
+              45,
+              65,
+              109,
+              122,
+              45,
+              67,
+              114,
+              101,
+              100,
+              101,
+              110,
+              116,
+              105,
+              97,
+              108,
+              61,
+              76,
+              83,
+              73,
+              65,
+              81,
+              65,
+              65,
+              65,
+              65,
+              65,
+              65,
+              65,
+              78,
+              54,
+              88,
+              72,
+              65,
+              67,
+              70,
+              65,
+              37,
+              50,
+              70,
+              50,
+              48,
+              50,
+              54,
+              49,
+              49,
+              49,
+              53,
+              37,
+              50,
+              70,
+              117,
+              115,
+              45,
+              101,
+              97,
+              115,
+              116,
+              45,
+              49,
+              37,
+              50,
+              70,
+              115,
+              51,
+              37,
+              50,
+              70,
+              97,
+              119,
+              115,
+              52,
+              95,
+              114,
+              101,
+              113,
+              117,
+              101,
+              115,
+              116,
+              38,
+              88,
+              45,
+              65,
+              109,
+              122,
+              45,
+              68,
+              97,
+              116,
+              101,
+              61,
+              50,
+              48,
+              50,
+              54,
+              49,
+              49,
+              49,
+              53,
+              84,
+              49,
+              55,
+              49,
+              57,
+              49,
+              49,
+              90,
+              38,
+              88,
+              45,
+              65,
+              109,
+              122,
+              45,
+              69,
+              120,
+              112,
+              105,
+              114,
+              101,
+              115,
+              61,
+              51,
+              48,
+              48,
+              38,
+              88,
+              45,
+              65,
+              109,
+              122,
+              45,
+              83,
+              101,
+              99,
+              117,
+              114,
+              105,
+              116,
+              121,
+              45,
+              84,
+              111,
+              107,
+              101,
+              110,
+              61,
+              70,
+              81,
+              111,
+              71,
+              90,
+              88,
+              73,
+              118,
+              89,
+              88,
+              100,
+              122,
+              69,
+              66,
+              89,
+              97,
+              68,
+              104,
+              122,
+              104,
+              69,
+              88,
+              50,
+              86,
+              101,
+              48,
+              37,
+              50,
+              70,
+              79,
+              76,
+              112,
+              118,
+              114,
+              120,
+              49,
+              122,
+              66,
+              77,
+              101,
+              81,
+              118,
+              98,
+              122,
+              82,
+              37,
+              50,
+              66,
+              106,
+              104,
+              97,
+              106,
+              106,
+              121,
+              115,
+              119,
+              69,
+              118,
+              57,
+              70,
+              100,
+              115,
+              115,
+              104,
+              108,
+              85,
+              116,
+              49,
+              67,
+              67,
+              68,
+              77,
+              77,
+              119,
+              85,
+              54,
+              85,
+              82,
+              56,
+              54,
+              78,
+              57,
+              102,
+              73,
+              48,
+              119,
+              68,
+              74,
+              53,
+              122,
+              112,
+              88,
+              119,
+              100,
+              74,
+              121,
+              75,
+              76,
+              37,
+              50,
+              70,
+              83,
+              71,
+              71,
+              119,
+              50,
+              120,
+              116,
+              112,
+              86,
+              101,
+              103,
+              97,
+              56,
+              49,
+              114,
+              90,
+              89,
+              74,
+              110,
+              99,
+              115,
+              118,
+              57,
+              77,
+              99,
+              37,
+              50,
+              70,
+              107,
+              86,
+              116,
+              80,
+              37,
+              50,
+              66,
+              114,
+              80,
+              112,
+              97,
+              53,
+              79,
+              101,
+              116,
+              78,
+              85,
+              66,
+              79,
+              87,
+              72,
+              77,
+              55,
+              55,
+              76,
+              121,
+              98,
+              56,
+              87,
+              105,
+              51,
+              67,
+              84,
+              100,
+              114,
+              71,
+              103,
+              79,
+              49,
+              37,
+              50,
+              66,
+              97,
+              114,
+              52,
+              116,
+              105,
+              79,
+              55,
+              104,
+              84,
+              110,
+              106,
+              87,
+              53,
+              110,
+              68,
+              97,
+              101,
+              118,
+              49,
+              120,
+              98,
+              65,
+              84,
+              37,
+              50,
+              70,
+              103,
+              80,
+              80,
+              79,
+              82,
+              68,
+              80,
+              55,
+              82,
+              85,
+              118,
+              115,
+              105,
+              104,
+              72,
+              98,
+              72,
+              90,
+              68,
+              72,
+              84,
+              37,
+              50,
+              70,
+              122,
+              113,
+              115,
+              122,
+              55,
+              71,
+              103,
+              72,
+              77,
+              120,
+              111,
+              51,
+              107,
+              99,
+              50,
+              37,
+              50,
+              70,
+              100,
+              75,
+              84,
+              109,
+              112,
+              78,
+              116,
+              121,
+              108,
+              49,
+              80,
+              74,
+              117,
+              37,
+              50,
+              66,
+              71,
+              69,
+              67,
+              110,
+              71,
+              109,
+              83,
+              119,
+              51,
+              89,
+              82,
+              67,
+              77,
+              109,
+              37,
+              50,
+              70,
+              120,
+              103,
+              37,
+              50,
+              66,
+              87,
+              52,
+              37,
+              50,
+              66,
+              77,
+              49,
+              105,
+              53,
+              105,
+              98,
+              105,
+              75,
+              88,
+              120,
+              68,
+              102,
+              69,
+              122,
+              101,
+              112,
+              112,
+              111,
+              86,
+              89,
+              80,
+              55,
+              109,
+              52,
+              75,
+              110,
+              75,
+              102,
+              103,
+              65,
+              106,
+              70,
+              115,
+              101,
+              66,
+              76,
+              50,
+              76,
+              90,
+              37,
+              50,
+              70,
+              90,
+              87,
+              113,
+              51,
+              50,
+              55,
+              121,
+              67,
+              122,
+              88,
+              56,
+              80,
+              117,
+              78,
+              52,
+              84,
+              78,
+              86,
+              108,
+              56,
+              115,
+              69,
+              69,
+              53,
+              72,
+              105,
+              100,
+              72,
+              68,
+              53,
+              100,
+              76,
+              80,
+              76,
+              56,
+              71,
+              53,
+              37,
+              50,
+              70,
+              104,
+              99,
+              105,
+              77,
+              98,
+              78,
+              72,
+              103,
+              103,
+              53,
+              103,
+              81,
+              81,
+              72,
+              71,
+              97,
+              84,
+              103,
+              102,
+              80,
+              56,
+              37,
+              51,
+              68,
+              38,
+              88,
+              45,
+              65,
+              109,
+              122,
+              45,
+              83,
+              105,
+              103,
+              110,
+              97,
+              116,
+              117,
+              114,
+              101,
+              61,
+              48,
+              51,
+              97,
+              50,
+              48,
+              97,
+              56,
+              100,
+              97,
+              52,
+              53,
+              54,
+              55,
+              54,
+              51,
+              99,
+              57,
+              50,
+              52,
+              57,
+              57,
+              57,
+              99,
+              97,
+              101,
+              97,
+              101,
+              49,
+              49,
+              52,
+              51,
+              53,
+              99,
+              97,
+              101,
+              102,
+              52,
+              49,
+              54,
+              57,
+              51,
+              53,
+              98,
+              102,
+              53,
+              50,
+              100,
+              52,
+              56,
+              102,
+              49,
+              57,
+              56,
+              51,
+              51,
+              50,
+              56,
+              56,
+              100,
+              55,
+              55,
+              101,
+              101,
+              51,
+              38,
+              88,
+              45,
+              65,
+              109,
+              122,
+              45,
+              83,
+              105,
+              103,
+              110,
+              101,
+              100,
+              72,
+              101,
+              97,
+              100,
+              101,
+              114,
+              115,
+              61,
+              104,
+              111,
+              115,
+              116,
+              34,
+              44,
+              34,
+              109,
+              101,
+              116,
+              104,
+              111,
+              100,
+              34,
+              58,
+              34,
+              80,
+              85,
+              84,
+              34,
+              44,
+              34,
+              98,
+              117,
+              99,
+              107,
+              101,
+              116,
+              34,
+              58,
+              34,
+              99,
+              111,
+              117,
+              112,
+              111,
+              110,
+              115,
+              34,
+              44,
+              34,
+              107,
+              101,
+              121,
+              34,
+              58,
+              34,
+              99,
+              111,
+              117,
+              112,
+              111,
+              110,
+              46,
+              106,
+              115,
+              111,
+              110,
+              34,
+              44,
+              34,
+              99,
+              111,
+              110,
+              116,
+              101,
+              110,
+              116,
+              84,
+              121,
+              112,
+              101,
+              34,
+              58,
+              34,
+              97,
+              112,
+              112,
+              108,
+              105,
+              99,
+              97,
+              116,
+              105,
+              111,
+              110,
+              47,
+              106,
+              115,
+              111,
+              110,
+              34,
+              44,
+              34,
+              101,
+              120,
+              112,
+              105,
+              114,
+              101,
+              115,
+              73,
+              110,
+              34,
+              58,
+              51,
+              48,
+              48,
+              125
+            ]
+          },
+          "cookie": [],
+          "responseTime": 118,
+          "responseSize": 868
+        },
+        "id": "2fdd2a1f-cc29-4585-888f-3ecbd737e4b4",
+        "assertions": [
+          {
+            "assertion": "Status code is 200",
+            "skipped": false
+          },
+          {
+            "assertion": "Returns a pre-signed PUT url for coupon.json in the coupons bucket",
+            "skipped": false
+          }
+        ]
+      },
+      {
+        "cursor": {
+          "ref": "214a6f0a-d921-47a5-b751-ef8259969847",
+          "length": 3,
+          "cycles": 1,
+          "position": 1,
+          "iteration": 0,
+          "httpRequestId": "1f2d58dd-6d76-421d-aef9-f56ed390c892"
+        },
+        "item": {
+          "id": "4a594676-a974-436f-8fd2-d8b22b23e8ff",
+          "name": "PUT coupon.json to the pre-signed url",
+          "request": {
+            "url": {
+              "host": [
+                "{{upload_url}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "PUT",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"coupon_id\": \"319326de971100158f6fa0daeec978fba1f17e4b\",\n  \"title\": \"Save 20% on Fairmont hotels\",\n  \"description\": \"Save 20% on Fairmont hotels when you book your stay through December 2022\",\n  \"coupon_code\": \"SAVE20\",\n  \"campaign_id\": \"CHRISTMAS2022\",\n  \"provider_id\": \"FAIRMONT\",\n  \"provider_name\": \"Fairmont Hotels and Resorts\",\n  \"start_date\": \"1669852800\",\n  \"end_date\": \"1672444800\"\n}\n"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "e8b629c3-a84b-4218-adf2-af6b06a637e2",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Upload accepted by S3 (200)', () => pm.response.to.have.status(200));",
+                  "pm.test('S3 returns an ETag for the stored object', () => pm.expect(pm.response.headers.get('ETag')).to.be.a('string'));"
+                ],
+                "_lastExecutionId": "47902f4b-e2d9-4649-b06c-e249f7cbe42d"
+              }
+            }
+          ]
+        },
+        "request": {
+          "url": {
+            "protocol": "http",
+            "port": "4566",
+            "path": [
+              "coupons",
+              "coupon.json"
+            ],
+            "host": [
+              "localhost"
+            ],
+            "query": [
+              {
+                "key": "Content-Type",
+                "value": "application%2Fjson"
+              },
+              {
+                "key": "X-Amz-Algorithm",
+                "value": "AWS4-HMAC-SHA256"
+              },
+              {
+                "key": "X-Amz-Credential",
+                "value": "LSIAQAAAAAAAN6XHACFA%2F20261115%2Fus-east-1%2Fs3%2Faws4_request"
+              },
+              {
+                "key": "X-Amz-Date",
+                "value": "20261115T171911Z"
+              },
+              {
+                "key": "X-Amz-Expires",
+                "value": "300"
+              },
+              {
+                "key": "X-Amz-Security-Token",
+                "value": "FQoGZXIvYXdzEBYaDhzhEX2Ve0%2FOLpvrx1zBMeQvbzR%2BjhajjyswEv9FdsshlUt1CCDMMwU6UR86N9fI0wDJ5zpXwdJyKL%2FSGGw2xtpVega81rZYJncsv9Mc%2FkVtP%2BrPpa5OetNUBOWHM77Lyb8Wi3CTdrGgO1%2Bar4tiO7hTnjW5nDaev1xbAT%2FgPPORDP7RUvsihHbHZDHT%2Fzqsz7GgHMxo3kc2%2FdKTmpNtyl1PJu%2BGECnGmSw3YRCMm%2Fxg%2BW4%2BM1i5ibiKXxDfEzeppoVYP7m4KnKfgAjFseBL2LZ%2FZWq327yCzX8PuN4TNVl8sEE5HidHD5dLPL8G5%2FhciMbNHgg5gQQHGaTgfP8%3D"
+              },
+              {
+                "key": "X-Amz-Signature",
+                "value": "03a20a8da456763c924999caeae11435caef416935bf52d48f19833288d77ee3"
+              },
+              {
+                "key": "X-Amz-SignedHeaders",
+                "value": "host"
+              }
+            ],
+            "variable": []
+          },
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "User-Agent",
+              "value": "PostmanRuntime/7.39.1",
+              "system": true
+            },
+            {
+              "key": "Accept",
+              "value": "*/*",
+              "system": true
+            },
+            {
+              "key": "Cache-Control",
+              "value": "no-cache",
+              "system": true
+            },
+            {
+              "key": "Postman-Token",
+              "value": "8a6d9f85-6faf-4431-8432-2760fc1113ef",
+              "system": true
+            },
+            {
+              "key": "Host",
+              "value": "localhost:4566",
+              "system": true
+            },
+            {
+              "key": "Accept-Encoding",
+              "value": "gzip, deflate, br",
+              "system": true
+            },
+            {
+              "key": "Connection",
+              "value": "keep-alive",
+              "system": true
+            },
+            {
+              "key": "Content-Length",
+              "value": "396",
+              "system": true
+            }
+          ],
+          "method": "PUT",
+          "body": {
+            "mode": "raw",
+            "raw": "{\n  \"coupon_id\": \"319326de971100158f6fa0daeec978fba1f17e4b\",\n  \"title\": \"Save 20% on Fairmont hotels\",\n  \"description\": \"Save 20% on Fairmont hotels when you book your stay through December 2022\",\n  \"coupon_code\": \"SAVE20\",\n  \"campaign_id\": \"CHRISTMAS2022\",\n  \"provider_id\": \"FAIRMONT\",\n  \"provider_name\": \"Fairmont Hotels and Resorts\",\n  \"start_date\": \"1669852800\",\n  \"end_date\": \"1672444800\"\n}\n"
+          }
+        },
+        "response": {
+          "id": "9aec4af9-4007-44a8-ae55-672585e4f58c",
+          "status": "OK",
+          "code": 200,
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/xml"
+            },
+            {
+              "key": "ETag",
+              "value": "\"c20179694a1dedf64f3ba89735515445\""
+            },
+            {
+              "key": "x-amz-request-id",
+              "value": "ae6f804f-916a-4875-9c0e-405d6459dbd9"
+            },
+            {
+              "key": "x-amz-id-2",
+              "value": "s9lzHYrFp76ZVxRcpX9+5cjAnEH2ROuNkd2BHfIa6UkFVdtjf5mKR3/eTPFvsiP/XV/VLi31234="
+            },
+            {
+              "key": "Content-Length",
+              "value": "0"
+            },
+            {
+              "key": "date",
+              "value": "Sun, 15 Nov 2026 17:19:11 GMT"
+            },
+            {
+              "key": "server",
+              "value": "hypercorn-h11"
+            }
+          ],
+          "stream": {
+            "type": "Buffer",
+            "data": []
+          },
+          "cookie": [],
+          "responseTime": 9,
+          "responseSize": 0
+        },
+        "id": "4a594676-a974-436f-8fd2-d8b22b23e8ff",
+        "assertions": [
+          {
+            "assertion": "Upload accepted by S3 (200)",
+            "skipped": false
+          },
+          {
+            "assertion": "S3 returns an ETag for the stored object",
+            "skipped": false
+          }
+        ]
+      },
+      {
+        "cursor": {
+          "ref": "783e270f-4492-4daa-9543-2e77471e8820",
+          "length": 3,
+          "cycles": 1,
+          "position": 2,
+          "iteration": 0,
+          "httpRequestId": "d1ba59c5-5bb6-4007-9713-e40c95a679af"
+        },
+        "item": {
+          "id": "199bd48d-6f76-4960-8be0-2659ac2a3b9a",
+          "name": "POST /coupons/import_presigned_url with an unsafe filename",
+          "request": {
+            "url": {
+              "path": [
+                "coupons",
+                "import_presigned_url"
+              ],
+              "host": [
+                "{{base_url}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"filename\": \"../secret.json\"}"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "cf10b1d1-e386-4751-a259-11e33ef1f707",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Explains the filename rule', () => pm.expect(pm.response.json().message).to.include('filename'));"
+                ],
+                "_lastExecutionId": "576bbe53-ebaa-4827-b7f8-e5ad7b635ffb"
+              }
+            }
+          ]
+        },
+        "request": {
+          "url": {
+            "protocol": "http",
+            "port": "4566",
+            "path": [
+              "local",
+              "coupons",
+              "import_presigned_url"
+            ],
+            "host": [
+              "fofqnd5r76",
+              "execute-api",
+              "localhost",
+              "localstack",
+              "cloud"
+            ],
+            "query": [],
+            "variable": []
+          },
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "User-Agent",
+              "value": "PostmanRuntime/7.39.1",
+              "system": true
+            },
+            {
+              "key": "Accept",
+              "value": "*/*",
+              "system": true
+            },
+            {
+              "key": "Cache-Control",
+              "value": "no-cache",
+              "system": true
+            },
+            {
+              "key": "Postman-Token",
+              "value": "5a329a08-7a7f-44eb-90e6-8a5ef43e9d78",
+              "system": true
+            },
+            {
+              "key": "Host",
+              "value": "fofqnd5r76.execute-api.localhost.localstack.cloud:4566",
+              "system": true
+            },
+            {
+              "key": "Accept-Encoding",
+              "value": "gzip, deflate, br",
+              "system": true
+            },
+            {
+              "key": "Connection",
+              "value": "keep-alive",
+              "system": true
+            },
+            {
+              "key": "Content-Length",
+              "value": "30",
+              "system": true
+            }
+          ],
+          "method": "POST",
+          "body": {
+            "mode": "raw",
+            "raw": "{\"filename\": \"../secret.json\"}"
+          }
+        },
+        "response": {
+          "id": "603bb521-5e4b-49e8-aafe-f7baf3623dd9",
+          "status": "Bad Request",
+          "code": 400,
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Content-Length",
+              "value": "64"
+            },
+            {
+              "key": "date",
+              "value": "Sun, 15 Nov 2026 17:19:11 GMT"
+            },
+            {
+              "key": "server",
+              "value": "hypercorn-h11"
+            }
+          ],
+          "stream": {
+            "type": "Buffer",
+            "data": [
+              123,
+              34,
+              109,
+              101,
+              115,
+              115,
+              97,
+              103,
+              101,
+              34,
+              58,
+              34,
+              102,
+              105,
+              108,
+              101,
+              110,
+              97,
+              109,
+              101,
+              32,
+              109,
+              117,
+              115,
+              116,
+              32,
+              98,
+              101,
+              32,
+              97,
+              32,
+              112,
+              108,
+              97,
+              105,
+              110,
+              32,
+              102,
+              105,
+              108,
+              101,
+              32,
+              110,
+              97,
+              109,
+              101,
+              32,
+              101,
+              110,
+              100,
+              105,
+              110,
+              103,
+              32,
+              105,
+              110,
+              32,
+              46,
+              106,
+              115,
+              111,
+              110,
+              34,
+              125
+            ]
+          },
+          "cookie": [],
+          "responseTime": 24,
+          "responseSize": 64
+        },
+        "id": "199bd48d-6f76-4960-8be0-2659ac2a3b9a",
+        "assertions": [
+          {
+            "assertion": "Status code is 400",
+            "skipped": false
+          },
+          {
+            "assertion": "Explains the filename rule",
+            "skipped": false
+          }
+        ]
+      }
+    ],
+    "transfers": {
+      "responseTotal": 932
+    },
+    "failures": [],
+    "error": null
+  }
+}

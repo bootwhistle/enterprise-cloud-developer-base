@@ -355,3 +355,146 @@ SUBMISSION
 git add -A
 git commit -m "Project 3: Secure the API (JWT token endpoint, bcrypt check, token-protected route)"
 git push origin main
+
+
+####################################################################
+TECH2451 - Assessment Part 4: Implement a File Management Solution
+Srian Fernando
+All commands run from the project root in Git Bash, against LocalStack.
+####################################################################
+
+====================================================================
+0. ENVIRONMENT SETUP  (LocalStack has no persistence - start fresh)
+====================================================================
+
+rm -f ./*.zip
+
+docker restart tech2451_localstack
+curl -s localhost:4566/_localstack/health
+
+# Bootstrap (creates every lambda, including the coupons_import_presigned_url
+# stub, and the POST /coupons/import_presigned_url endpoint)
+sed 's|--role "coupons_production_role"|--role "arn:aws:iam::000000000000:role/coupons_production_role"|' scripts/t0_bootstrap_environment.sh > t0_bootstrap_local.sh
+bash t0_bootstrap_local.sh
+
+# LocalStack 2.3.2 only: recreate /coupons/{id} last so the literal
+# /coupons/import_presigned_url path is matched first (see Part 3).
+bash scripts/localstack_fix_route_order.sh
+
+API_ID=$(awslocal apigateway get-rest-apis --query "items[?name==\`coupons\`].id" --output text)
+API_URL="http://${API_ID}.execute-api.localhost.localstack.cloud:4566/local"
+
+====================================================================
+1. S3 BUCKET "coupons" WITH A PRIVATE ACL  (scripts/t4_create_s3_bucket.sh)
+====================================================================
+
+bash scripts/t4_create_s3_bucket.sh
+
+# Commands inside the script:
+awslocal s3api create-bucket --bucket "coupons" --region "us-east-1" --acl private
+awslocal s3api put-public-access-block --bucket "coupons" --public-access-block-configuration "BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true"
+awslocal s3api get-bucket-acl --bucket "coupons"        # only the owner, FULL_CONTROL
+
+====================================================================
+2. BUCKET POLICY: NO DELETES WITHOUT MFA  (scripts/t4_add_bucket_policy.sh)
+   policy file: scripts/coupons_bucket_policy.json
+   Deny s3:DeleteObject, s3:DeleteObjectVersion, s3:DeleteBucket on
+   coupons and coupons/* when aws:MultiFactorAuthPresent is false
+   (BoolIfExists, so requests with no MFA information are denied too)
+====================================================================
+
+bash scripts/t4_add_bucket_policy.sh
+
+# Commands inside the script:
+awslocal s3api put-bucket-policy --bucket "coupons" --policy file://scripts/coupons_bucket_policy.json
+awslocal s3api get-bucket-policy --bucket "coupons" --query Policy --output text
+
+# Note: LocalStack (community) stores bucket policies but does not evaluate
+# them, so a delete is not actually blocked here. On AWS the same policy
+# returns 403 AccessDenied for a delete made without an MFA session.
+
+# Also updated scripts/coupons_production_policy.json: the lambdas' S3
+# permission now points at the "coupons" bucket (arn:aws:s3:::coupons and
+# arn:aws:s3:::coupons/*) instead of coupons.idealtrip.com.
+
+====================================================================
+3. LAMBDA: coupons_import_presigned_url
+   (scripts/t4_update_coupons_import_presigned_url_lambda.sh)
+   POST /coupons/import_presigned_url   optional body {"filename": "<name>.json"}
+   - signs an S3 putObject URL for coupons/coupon.json (SigV4, 300 s,
+     Content-Type application/json)
+   200 {"uploadUrl", "method": "PUT", "bucket", "key", "contentType", "expiresIn"}
+   400 bad JSON or an unsafe filename (anything but a plain *.json name)
+   Env: COUPONS_BUCKET=coupons, S3_PRESIGN_ENDPOINT=http://localhost:4566
+   (LocalStack only - the URL is signed for the address the client uses;
+   leave it unset on AWS)
+====================================================================
+
+npm install --prefix ./lambda/coupons_import_presigned_url
+npm test --prefix ./lambda/coupons_import_presigned_url
+
+bash scripts/t4_update_coupons_import_presigned_url_lambda.sh
+
+# Commands inside the script (aws-sdk v2 comes with nodejs14.x, so only index.js is zipped):
+cd lambda/coupons_import_presigned_url && zip -r ../../coupons_import_presigned_url.zip index.js && cd ../..
+awslocal lambda update-function-code --function-name "coupons_import_presigned_url" --zip-file fileb://coupons_import_presigned_url.zip
+awslocal lambda wait function-updated-v2 --function-name "coupons_import_presigned_url"
+awslocal lambda update-function-configuration --function-name "coupons_import_presigned_url" --environment "Variables={COUPONS_BUCKET=coupons,S3_PRESIGN_ENDPOINT=http://localhost:4566}"
+awslocal lambda wait function-updated-v2 --function-name "coupons_import_presigned_url"
+
+====================================================================
+4. CLIENT FLOW: GET THE URL, THEN PUT coupon.json STRAIGHT TO S3
+====================================================================
+
+# 1) ask the API for a pre-signed URL
+curl -s -X POST "${API_URL}/coupons/import_presigned_url" -H "Content-Type: application/json"
+UPLOAD_URL=$(curl -s -X POST "${API_URL}/coupons/import_presigned_url" -H "Content-Type: application/json" | python -c "import sys,json;print(json.load(sys.stdin)['uploadUrl'])")
+
+# 2) upload coupon.json with an HTTP PUT to that URL (no AWS credentials needed)
+curl -i -X PUT "${UPLOAD_URL}" -H "Content-Type: application/json" --data-binary @samples/t4_sample_coupon_import_event.json     # 200
+
+# 3) the file is in the bucket
+awslocal s3api head-object --bucket coupons --key coupon.json
+awslocal s3 cp s3://coupons/coupon.json -
+
+# Unsafe file name is rejected
+curl -i -X POST "${API_URL}/coupons/import_presigned_url" -H "Content-Type: application/json" -d '{"filename":"../secret.json"}'   # 400
+
+# Newman (get URL -> PUT -> unsafe name)
+npx newman run newman_tests/coupons_t4_newman.json --env-var api_id=${API_ID} --reporters cli,json --reporter-json-export output/t4_newman_results.json
+
+# Note: LocalStack 2.x skips S3 signature checks by default
+# (S3_SKIP_SIGNATURE_VALIDATION=1), so it also accepts an edited URL.
+# On AWS a changed or expired URL returns 403.
+
+====================================================================
+OUTPUT FILES (output/)
+====================================================================
+
+curl -s -X POST "${API_URL}/coupons/import_presigned_url" -H "Content-Type: application/json" > output/t4_presigned_url_response.json
+UPLOAD_URL=$(python -c "import json;print(json.load(open('output/t4_presigned_url_response.json'))['uploadUrl'])")
+curl -s -X PUT "${UPLOAD_URL}" -H "Content-Type: application/json" --data-binary @samples/t4_sample_coupon_import_event.json -w '{"statusCode": %{http_code}}\n' > output/t4_upload_response.json
+awslocal s3api head-object --bucket coupons --key coupon.json > output/t4_uploaded_object.json
+awslocal s3api get-bucket-acl --bucket coupons > output/t4_bucket_acl.json
+awslocal s3api get-bucket-policy --bucket coupons --query Policy --output text | python -m json.tool > output/t4_bucket_policy.json
+awslocal s3api get-public-access-block --bucket coupons > output/t4_public_access_block.json
+curl -s -X POST "${API_URL}/coupons/import_presigned_url" -H "Content-Type: application/json" -d '{"filename":"../secret.json"}' -w '\n{"statusCode": %{http_code}}\n' > output/t4_presigned_url_invalid_response.json
+cd lambda/coupons_import_presigned_url && npx jest --json --outputFile=../../output/t4_import_presigned_url_unit_test_results.json && cd ../..
+
+  output/t4_presigned_url_response.json                  - POST /coupons/import_presigned_url (pre-signed PUT url)
+  output/t4_upload_response.json                         - PUT coupon.json to the url (200)
+  output/t4_uploaded_object.json                         - head-object of coupons/coupon.json
+  output/t4_bucket_acl.json                              - bucket ACL (private: owner FULL_CONTROL only)
+  output/t4_public_access_block.json                     - public access fully blocked
+  output/t4_bucket_policy.json                           - deny deletes without MFA
+  output/t4_presigned_url_invalid_response.json          - unsafe filename (400)
+  output/t4_newman_results.json                          - Newman run (6/6 assertions)
+  output/t4_import_presigned_url_unit_test_results.json  - jest results (10/10)
+
+====================================================================
+SUBMISSION
+====================================================================
+
+git add -A
+git commit -m "Project 4: File management (private S3 bucket, MFA delete policy, pre-signed upload URL)"
+git push origin main

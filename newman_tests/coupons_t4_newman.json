@@ -1,0 +1,121 @@
+{
+  "info": {
+    "name": "coupons - Part 4 file management",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "POST /coupons/import_presigned_url",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('Returns a pre-signed PUT url for coupon.json in the coupons bucket', () => {",
+              "    pm.expect(body.method).to.eql('PUT');",
+              "    pm.expect(body.bucket).to.eql('coupons');",
+              "    pm.expect(body.key).to.eql('coupon.json');",
+              "    pm.expect(body.uploadUrl).to.include('/coupons/coupon.json');",
+              "    pm.expect(body.uploadUrl).to.include('X-Amz-Signature=');",
+              "    pm.expect(body.expiresIn).to.eql(300);",
+              "});",
+              "pm.collectionVariables.set('upload_url', body.uploadUrl);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/coupons/import_presigned_url"
+      },
+      "response": []
+    },
+    {
+      "name": "PUT coupon.json to the pre-signed url",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Upload accepted by S3 (200)', () => pm.response.to.have.status(200));",
+              "pm.test('S3 returns an ETag for the stored object', () => pm.expect(pm.response.headers.get('ETag')).to.be.a('string'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{upload_url}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"coupon_id\": \"319326de971100158f6fa0daeec978fba1f17e4b\",\n  \"title\": \"Save 20% on Fairmont hotels\",\n  \"description\": \"Save 20% on Fairmont hotels when you book your stay through December 2022\",\n  \"coupon_code\": \"SAVE20\",\n  \"campaign_id\": \"CHRISTMAS2022\",\n  \"provider_id\": \"FAIRMONT\",\n  \"provider_name\": \"Fairmont Hotels and Resorts\",\n  \"start_date\": \"1669852800\",\n  \"end_date\": \"1672444800\"\n}\n"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "POST /coupons/import_presigned_url with an unsafe filename",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 400', () => pm.response.to.have.status(400));",
+              "pm.test('Explains the filename rule', () => pm.expect(pm.response.json().message).to.include('filename'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/coupons/import_presigned_url",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"filename\": \"../secret.json\"}"
+        }
+      },
+      "response": []
+    }
+  ],
+  "variable": [
+    {
+      "key": "api_id",
+      "value": ""
+    },
+    {
+      "key": "stage",
+      "value": "local"
+    },
+    {
+      "key": "base_url",
+      "value": "http://{{api_id}}.execute-api.localhost.localstack.cloud:4566/{{stage}}"
+    },
+    {
+      "key": "upload_url",
+      "value": ""
+    }
+  ]
+}
